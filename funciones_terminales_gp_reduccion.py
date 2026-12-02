@@ -348,3 +348,69 @@ def construir_pset():
     return pset
 
 
+def construir_pset_reduccion(n_canales=5):
+    """Pset que recibe n mapas 2D y devuelve una única imagen 2D."""
+    if n_canales < 1:
+        raise ValueError("n_canales debe ser positivo.")
+
+    pset = gp.PrimitiveSetTyped(
+        "REDUCCION_TENSOR",
+        [IMAGEN] * n_canales,
+        IMAGEN,
+    )
+    pset.renameArguments(**{
+        f"ARG{i}": f"C{i}" for i in range(n_canales)
+    })
+
+    for nombre, funcion, argumentos in PRIMITIVAS:
+        pset.addPrimitive(funcion, argumentos, IMAGEN, name=nombre)
+
+    for valor in TERMINALES_ESCALARES:
+        pset.addTerminal(valor, float)
+
+    pset.addEphemeralConstant("c", constante_aleatoria, float)
+    return pset
+
+
+def generar_expresion(pset, min_=1, max_=3, type_=None):
+    """
+    Generador tipado compatible con parámetros float.
+
+    Las ramas float terminan inmediatamente en una constante.
+    Así no se solicitan primitivas escalares inexistentes.
+    """
+    altura = random.randint(min_, max_)
+    tipo_raiz = pset.ret if type_ is None else type_
+
+    expresion = []
+    pendientes = [(0, tipo_raiz)]
+
+    while pendientes:
+        profundidad, tipo = pendientes.pop()
+
+        terminar = (
+            tipo is float
+            or profundidad >= altura
+            or (
+                profundidad >= min_
+                and random.random() < 0.25
+            )
+        )
+
+        if terminar:
+            terminal = random.choice(pset.terminals[tipo])
+
+            if isinstance(terminal, gp.MetaEphemeral):
+                terminal = terminal()
+
+            expresion.append(terminal)
+        else:
+            primitiva = random.choice(pset.primitives[tipo])
+            expresion.append(primitiva)
+
+            pendientes.extend(
+                (profundidad + 1, argumento)
+                for argumento in reversed(primitiva.args)
+            )
+
+    return expresion
